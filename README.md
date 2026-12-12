@@ -28,3 +28,5 @@ All products, specifications, QA states and follow-up text in the operations sam
 Check internal links and fragment IDs, CV request links and sample downloads, mobile navigation, image loading and errors, filters, keyboard arrows, Escape and focus return. Review narrower widths and increased text size. Keep client records private and use only supportable statements about past work. Do not add commercial metrics without evidence.
 
 Changes to the publishing branch are built and deployed by GitHub Pages. Keep original client screenshots available when updating previews. Unrelated projects elsewhere in this repository are independent of these portfolio pages.
+
+CSS and JavaScript references use a `?v=` content version. When changing these assets, update the version in all page references so returning visitors receive the matching styles and scripts.
