@@ -41,25 +41,81 @@
     if (status) status.textContent = `${count} creative${count === 1 ? '' : 's'} shown`;
   }));
 
+  const copyStatus = document.querySelector('#copy-email-status');
+  document.querySelectorAll('[data-copy-email]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const address = button.dataset.copyEmail?.trim();
+      if (!address || button.dataset.copying === 'true') return;
+      button.dataset.copying = 'true';
+      button.setAttribute('aria-busy', 'true');
+      if (copyStatus) copyStatus.textContent = '';
+      let copied = false;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(address);
+          copied = true;
+        }
+      } catch (_) {
+        // Keep the address available to copy manually when clipboard access is denied.
+      }
+      if (copyStatus) {
+        copyStatus.textContent = copied
+          ? 'Email address copied.'
+          : `Automatic copying is unavailable. Select and copy ${address}.`;
+      }
+      delete button.dataset.copying;
+      button.removeAttribute('aria-busy');
+    });
+  });
+
   const dialog = document.querySelector('#lightbox');
   if (dialog && typeof dialog.showModal === 'function') {
     const image = dialog.querySelector('img');
     const caption = dialog.querySelector('#lightbox-caption');
     const original = dialog.querySelector('[data-original]');
     const error = dialog.querySelector('.lightbox-error');
-    let group = [], index = 0, trigger;
+    const loading = dialog.querySelector('.lightbox-loading');
+    let group = [], index = 0, trigger, pendingImage, request = 0;
+    function setImageState(state) {
+      image.hidden = state !== 'ready';
+      if (error) error.hidden = state !== 'error';
+      if (loading) loading.hidden = state !== 'loading';
+    }
+    function clearPendingImage() {
+      if (!pendingImage) return;
+      pendingImage.onload = null;
+      pendingImage.onerror = null;
+      pendingImage = null;
+    }
     function show(i) {
+      if (!group.length) return;
       index = (i + group.length) % group.length;
       const link = group[index];
-      image.hidden = false;
-      error.hidden = true;
-      image.src = link.href;
+      const preview = link.dataset.preview || link.href;
+      const currentRequest = ++request;
+      clearPendingImage();
+      setImageState('loading');
+      image.removeAttribute('src');
       image.alt = link.dataset.caption || link.querySelector('img')?.alt || 'Project screenshot';
       caption.textContent = `${image.alt} · ${index + 1} of ${group.length}`;
       original.href = link.href;
       dialog.querySelectorAll('[data-step]').forEach(button => button.hidden = group.length < 2);
+      // Load separately so a slow previous image cannot replace the current selection.
+      pendingImage = new Image();
+      pendingImage.decoding = 'async';
+      pendingImage.onload = () => {
+        if (currentRequest !== request) return;
+        image.src = preview;
+        setImageState('ready');
+        clearPendingImage();
+      };
+      pendingImage.onerror = () => {
+        if (currentRequest !== request) return;
+        setImageState('error');
+        clearPendingImage();
+      };
+      pendingImage.src = preview;
     }
-    image.addEventListener('error', () => { image.hidden = true; error.hidden = false; });
     document.addEventListener('click', e => {
       const link = e.target.closest('a[data-gallery]');
       if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -79,7 +135,13 @@
       const r = dialog.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
     });
-    dialog.addEventListener('close', () => { image.removeAttribute('src'); trigger?.focus(); });
+    dialog.addEventListener('close', () => {
+      request++;
+      clearPendingImage();
+      image.removeAttribute('src');
+      setImageState('idle');
+      trigger?.focus();
+    });
   }
 
   if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -89,3 +151,4 @@
     document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
   }
 })();
+
